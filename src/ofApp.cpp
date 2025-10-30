@@ -35,6 +35,9 @@ void ofApp::setup(){
     myAquarium->addAquariumLevel(std::make_shared<Level_0>(0, 10));
     myAquarium->addAquariumLevel(std::make_shared<Level_1>(1, 15));
     myAquarium->addAquariumLevel(std::make_shared<Level_2>(2, 20));
+    //Added by John created new levels
+    myAquarium->addAquariumLevel(std::make_shared<Level_3>(3, 30));
+    myAquarium->addAquariumLevel(std::make_shared<Level_4>(4, 25));
     myAquarium->Repopulate(); // initial population
 
     // now that we are mostly set, lets pass the player and the aquarium downstream
@@ -54,6 +57,14 @@ void ofApp::setup(){
     ));
 
     ofSetLogLevel(OF_LOG_NOTICE); // Set default log level
+
+    bool ok = bgMusic.load("sounds/reverie.wav");
+    ofLogNotice() << "Loaded? " << std::boolalpha << ok;
+    if(ok){
+        bgMusic.setLoop(true);
+        bgMusic.setVolume(0.6f);
+        bgMusic.play();
+    }
 }
 
 //--------------------------------------------------------------
@@ -74,7 +85,7 @@ void ofApp::update(){
 
     gameManager->UpdateActiveScene();
     
-
+    ofSoundUpdate();
 
 }
 
@@ -126,7 +137,7 @@ void ofApp::keyPressed(int key){
     if(gameManager->GetActiveSceneName() == GameSceneKindToString(GameSceneKind::GAME_INTRO)){
         switch (key)
         {
-        case OF_KEY_SPACE:
+        case ' ':
             gameManager->Transition(GameSceneKindToString(GameSceneKind::AQUARIUM_GAME));
             break;
         
