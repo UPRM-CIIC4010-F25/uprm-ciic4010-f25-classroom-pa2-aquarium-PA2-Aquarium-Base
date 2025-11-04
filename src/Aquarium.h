@@ -9,7 +9,11 @@
 
 enum class AquariumCreatureType {
     NPCreature,
-    BiggerFish
+    BiggerFish,
+    //Added by John:new fishes
+    SwordFish, 
+    Squid,
+    Shrimp
 };
 
 string AquariumCreatureTypeToString(AquariumCreatureType t);
@@ -35,7 +39,7 @@ class AquariumLevel : public GameLevel {
         bool isCompleted() override;
         void populationReset();
         void levelReset(){m_level_score=0;this->populationReset();}
-        virtual std::vector<AquariumCreatureType> Repopulate() = 0;
+        virtual std::vector<AquariumCreatureType> Repopulate();
     protected:
         std::vector<std::shared_ptr<AquariumLevelPopulationNode>> m_levelPopulation;
         int m_level_score;
@@ -63,11 +67,20 @@ public:
     int getLives() const { return m_lives; }
     int getPower() const { return m_power; }
     
-    void addToScore(int amount, int weight=1) { m_score += amount * weight; }
+    void addToScore(int amount, int weight=1) {
+        eatSound.load("sounds/eat.wav");
+        eatSound.setPosition(0.35f);
+        eatSound.play();
+        m_score += amount * weight; }
     void loseLife(int debounce);
     void increasePower(int value) { m_power += value; }
     void reduceDamageDebounce();
-    
+
+    void gainLife(int amount = 1, int maxLives = 5); //Added by John: Helper Function for Shrimp power up
+    ofSoundPlayer eatSound;
+	ofSoundPlayer hurtSound;
+    ofSoundPlayer oneupSound;
+
 private:
     int m_score = 0;
     int m_lives = 3;
@@ -93,6 +106,30 @@ public:
     void draw() const override;
 };
 
+class SwordFish : public NPCreature {
+public:
+    SwordFish(float x, float y, int speed, std::shared_ptr<GameSprite>
+    sprite);
+    void move() override;
+    void draw() const override;
+};
+
+class Squid : public NPCreature {
+public:
+    Squid(float x, float y, int speed, std::shared_ptr<GameSprite>
+    sprite);
+    void move() override;
+    void draw() const override;
+};
+
+class Shrimp : public NPCreature{
+    public:
+    Shrimp(float x, float y, int speed, std::shared_ptr<GameSprite>
+    sprite);
+    void move() override;
+    void draw() const override;
+
+};
 
 class AquariumSpriteManager {
     public:
@@ -102,6 +139,9 @@ class AquariumSpriteManager {
     private:
         std::shared_ptr<GameSprite> m_npc_fish;
         std::shared_ptr<GameSprite> m_big_fish;
+        std::shared_ptr<GameSprite> m_sword_fish;
+        std::shared_ptr<GameSprite> m_squid_fish;
+        std::shared_ptr<GameSprite> m_shrimp_fish;
 };
 
 
@@ -142,6 +182,7 @@ std::shared_ptr<GameEvent> DetectAquariumCollisions(std::shared_ptr<Aquarium> aq
 
 class AquariumGameScene : public GameScene {
     public:
+
         AquariumGameScene(std::shared_ptr<PlayerCreature> player, std::shared_ptr<Aquarium> aquarium, string name)
         : m_player(std::move(player)) , m_aquarium(std::move(aquarium)), m_name(name){}
         std::shared_ptr<GameEvent> GetLastEvent(){return m_lastEvent;}
@@ -160,24 +201,25 @@ class AquariumGameScene : public GameScene {
         AwaitFrames updateControl{5};
 };
 
-
+//Added by John new levels with different creatures each levels
 class Level_0 : public AquariumLevel  {
     public:
         Level_0(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
             this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 10));
 
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::Squid, 5));
+
+
         };
-        std::vector<AquariumCreatureType> Repopulate() override;
 
 };
 class Level_1 : public AquariumLevel  {
     public:
         Level_1(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
             this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 20));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::SwordFish, 5));
 
         };
-        std::vector<AquariumCreatureType> Repopulate() override;
-
 
 };
 class Level_2 : public AquariumLevel  {
@@ -185,8 +227,42 @@ class Level_2 : public AquariumLevel  {
         Level_2(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
             this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 30));
             this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::BiggerFish, 5));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::SwordFish, 2));
+        //Added by John more power like spawn for shrimp
+    int shrimpCount = (std::rand() % 4);
+    this->m_levelPopulation.push_back(
+        std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::Shrimp, shrimpCount));
 
         };
-        std::vector<AquariumCreatureType> Repopulate() override;
 
 };
+
+class Level_4 : public AquariumLevel  {
+    public:
+        Level_4(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 50));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::BiggerFish, 5));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::SwordFish, 2));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::Squid, 3));
+
+        };
+
+};
+
+class Level_3 : public AquariumLevel  {
+    public:
+        Level_3(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 30));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::BiggerFish, 15));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::Squid, 4));
+                        // 35% chance 
+    int shrimpCount = (std::rand() % 4);
+    this->m_levelPopulation.push_back(
+        std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::Shrimp, shrimpCount));
+
+        };
+
+};
+
+
+
