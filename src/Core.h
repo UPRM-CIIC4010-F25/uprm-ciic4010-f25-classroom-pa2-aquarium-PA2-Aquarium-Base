@@ -99,7 +99,12 @@ public:
 
     void setBounds(int w, int h);
     void normalize();
-    void bounce();
+    virtual void bounce();
+
+    void keepInsideFish(float space = 0.0f );
+
+    void moveLittle(float dx, float dy);
+    
 };
 
 // GameEvents

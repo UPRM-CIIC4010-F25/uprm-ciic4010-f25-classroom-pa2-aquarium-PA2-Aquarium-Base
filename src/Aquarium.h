@@ -9,7 +9,10 @@
 
 enum class AquariumCreatureType {
     NPCreature,
-    BiggerFish
+    BiggerFish,
+    FastFish,
+    SchoolFish, 
+    PowerUp
 };
 
 string AquariumCreatureTypeToString(AquariumCreatureType t);
@@ -67,7 +70,8 @@ public:
     void loseLife(int debounce);
     void increasePower(int value) { m_power += value; }
     void reduceDamageDebounce();
-    
+    void bounce() override;
+
 private:
     int m_score = 0;
     int m_lives = 3;
@@ -93,6 +97,21 @@ public:
     void draw() const override;
 };
 
+class FastFish : public NPCreature {
+public:
+    FastFish(float x, float y, int speed, std::shared_ptr<GameSprite> sprite);
+    void move() override;
+    void draw() const override;
+    
+};
+
+class SchoolFish : public NPCreature {
+    public:
+    SchoolFish(float x, float y, int speed, std::shared_ptr<GameSprite> sprite);
+    void move() override;
+    void draw() const override;
+};
+
 
 class AquariumSpriteManager {
     public:
@@ -102,6 +121,10 @@ class AquariumSpriteManager {
     private:
         std::shared_ptr<GameSprite> m_npc_fish;
         std::shared_ptr<GameSprite> m_big_fish;
+        std::shared_ptr<GameSprite> m_fast_fish;
+        std::shared_ptr<GameSprite> m_school_fish;
+        std::shared_ptr<GameSprite> m_power_up;
+
 };
 
 
@@ -143,7 +166,7 @@ std::shared_ptr<GameEvent> DetectAquariumCollisions(std::shared_ptr<Aquarium> aq
 class AquariumGameScene : public GameScene {
     public:
         AquariumGameScene(std::shared_ptr<PlayerCreature> player, std::shared_ptr<Aquarium> aquarium, string name)
-        : m_player(std::move(player)) , m_aquarium(std::move(aquarium)), m_name(name){}
+        : m_player(std::move(player)) , m_aquarium(std::move(aquarium)), m_name(name){playBackgroundMusic("sounds/underwater_ambience.mp3", true, 0.5f);}
         std::shared_ptr<GameEvent> GetLastEvent(){return m_lastEvent;}
         void SetLastEvent(std::shared_ptr<GameEvent> event){this->m_lastEvent = event;}
         std::shared_ptr<PlayerCreature> GetPlayer(){return this->m_player;}
@@ -151,6 +174,8 @@ class AquariumGameScene : public GameScene {
         string GetName()override {return this->m_name;}
         void Update() override;
         void Draw() override;
+        void playBackgroundMusic(const std::string &path, bool loop =true, float volume=0.5f);
+        void stopBackgroundMusic();
     private:
         void paintAquariumHUD();
         std::shared_ptr<PlayerCreature> m_player;
@@ -158,6 +183,10 @@ class AquariumGameScene : public GameScene {
         std::shared_ptr<GameEvent> m_lastEvent;
         string m_name;
         AwaitFrames updateControl{5};
+        int m_lastPowerupScore =0;
+        ofSoundPlayer m_bgMusic;
+        bool m_musicPlaying=false;
+        float m_musicVolume=0.5f;
 };
 
 
@@ -185,8 +214,57 @@ class Level_2 : public AquariumLevel  {
         Level_2(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
             this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 30));
             this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::BiggerFish, 5));
+        };
+        std::vector<AquariumCreatureType> Repopulate() override;
+
+};
+
+class Level_3 : public AquariumLevel  {
+    public:
+        Level_3(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 30));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::FastFish, 12));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::SchoolFish, 6));
+
 
         };
         std::vector<AquariumCreatureType> Repopulate() override;
 
+
+};
+
+class Level_4 : public AquariumLevel  {
+    public:
+        Level_4(int levelNumber, int targetScore): AquariumLevel(levelNumber, targetScore){
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::NPCreature, 25));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::BiggerFish, 4));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::FastFish, 7));
+            this->m_levelPopulation.push_back(std::make_shared<AquariumLevelPopulationNode>(AquariumCreatureType::SchoolFish, 6));
+
+
+
+        };
+        std::vector<AquariumCreatureType> Repopulate() override;
+
+};
+
+class PowerUp : public NPCreature {
+    public:
+        PowerUp(float x, float y, std::shared_ptr<GameSprite> sprite)
+            :NPCreature(x, y, 0, sprite){
+                m_creatureType = AquariumCreatureType::PowerUp;
+                m_value = 0;
+                m_collisionRadius = 32;
+            }
+            void move() override {
+                m_y -= 0.5f;
+                bounce();
+            }
+            void draw() const override {
+                ofSetColor(ofColor::yellow);
+                if(m_sprite){
+                    m_sprite->draw(m_x, m_y);
+                }
+                ofSetColor(ofColor::white);
+            }
 };

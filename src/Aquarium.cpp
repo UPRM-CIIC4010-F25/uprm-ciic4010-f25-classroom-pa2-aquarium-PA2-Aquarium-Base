@@ -1,5 +1,6 @@
 #include "Aquarium.h"
 #include <cstdlib>
+#include <cmath>
 
 
 string AquariumCreatureTypeToString(AquariumCreatureType t){
@@ -8,6 +9,12 @@ string AquariumCreatureTypeToString(AquariumCreatureType t){
             return "BiggerFish";
         case AquariumCreatureType::NPCreature:
             return "BaseFish";
+        case AquariumCreatureType::FastFish:
+            return "FastFish";
+        case AquariumCreatureType::SchoolFish:
+            return "SchoolFish";
+        case AquariumCreatureType::PowerUp:
+            return "PowerUp";
         default:
             return "UknownFish";
     }
@@ -71,6 +78,36 @@ void PlayerCreature::loseLife(int debounce) {
     }
 }
 
+void PlayerCreature::bounce(){
+    if(m_width <= 0 || m_height <= 0) return;
+    
+    const float radius = std::max(1.0f,m_collisionRadius);
+    bool hitX = false;
+    bool hitY = false;
+
+    if (m_y - radius < 0.0f) { //pared arriba
+        m_y = radius;
+        hitY = true;
+    }
+    if (m_y + radius > m_height) { ///pared abajo
+        m_y = m_height - radius;
+        hitY = true;
+    }
+
+    if(m_x - radius < 0.0f){ //pared izquierdo
+        m_x = radius;
+        hitX = true;
+    }
+
+    if(m_x + radius > m_width){/// pared derecha
+        m_x =m_width - radius;
+        hitX = true;
+    }
+
+    if (hitX) { m_dx = 0.0f; }
+    if (hitY) { m_dy = 0.0f; }
+}
+
 // NPCreature Implementation
 NPCreature::NPCreature(float x, float y, int speed, std::shared_ptr<GameSprite> sprite)
 : Creature(x, y, speed, 30, 1, sprite) {
@@ -132,10 +169,85 @@ void BiggerFish::draw() const {
 }
 
 
+FastFish::FastFish(float x, float y, int speed, std::shared_ptr<GameSprite> sprite)
+: NPCreature(x, y, speed, sprite) {
+    setCollisionRadius(20);
+    m_value = 3;
+    m_creatureType = AquariumCreatureType::FastFish;
+
+    m_dx = (rand() % 3 - 1);
+    m_dy = (rand() % 3 - 1);
+    normalize();
+
+}
+
+void FastFish::move(){
+    m_x += m_dx * (m_speed * 3.0f);
+    m_y += m_dy * (m_speed * 3.0f);
+
+    if(m_dx < 0){
+        m_sprite->setFlipped(true);
+    }
+    else{
+        m_sprite->setFlipped(false);
+    }
+
+    bounce();
+
+}
+
+void FastFish::draw() const {
+    ofLogVerbose()<< "FastFish at (" << m_x << ", " << m_y << ") with speed " << m_speed << std::endl;
+    if (m_sprite) {
+        m_sprite->draw(m_x, m_y);
+    }
+}
+
+SchoolFish::SchoolFish(float x, float y, int speed, std::shared_ptr<GameSprite> sprite)
+: NPCreature(x,y,speed,sprite){
+    setCollisionRadius(35);
+    m_value = 4;
+    m_creatureType = AquariumCreatureType::SchoolFish;
+
+    m_dx = (rand() % 3 - 1);
+    m_dy = (rand() % 3 - 1);
+    normalize();
+    
+}
+
+void SchoolFish::move(){
+    m_x += m_dx * (m_speed * 1.0f);
+    m_y += m_dy * (m_speed * 1.0f);
+
+    if(m_dx < 0){
+        m_sprite->setFlipped(true);
+    }
+    else{
+        m_sprite->setFlipped(false);
+    }
+    bounce();
+
+}
+
+void SchoolFish::draw() const {
+    ofLogVerbose()<< "SchoolFish at (" << m_x << ", " << m_y << ") with speed " << m_speed << std::endl;
+    if (m_sprite) {
+        m_sprite->draw(m_x, m_y);
+    }
+}
+
+
+
+
 // AquariumSpriteManager
 AquariumSpriteManager::AquariumSpriteManager(){
     this->m_npc_fish = std::make_shared<GameSprite>("base-fish.png", 70,70);
     this->m_big_fish = std::make_shared<GameSprite>("bigger-fish.png", 120, 120);
+    this->m_fast_fish = std::make_shared<GameSprite>("fast-fish.png", 70,70);
+    this->m_school_fish = std::make_shared<GameSprite>("school-fish.png", 85,85);
+    this->m_power_up = std::make_shared<GameSprite>("power_up.png", 64, 64);
+
+
 }
 
 std::shared_ptr<GameSprite> AquariumSpriteManager::GetSprite(AquariumCreatureType t){
@@ -145,6 +257,13 @@ std::shared_ptr<GameSprite> AquariumSpriteManager::GetSprite(AquariumCreatureTyp
             
         case AquariumCreatureType::NPCreature:
             return std::make_shared<GameSprite>(*this->m_npc_fish);
+
+        case AquariumCreatureType::FastFish:
+            return std::make_shared<GameSprite>(*this->m_fast_fish);
+        case AquariumCreatureType::SchoolFish:
+            return std::make_shared<GameSprite>(*this->m_school_fish);
+        case AquariumCreatureType::PowerUp:
+            return std::make_shared<GameSprite>(*this->m_power_up);
         default:
             return nullptr;
     }
@@ -161,6 +280,7 @@ Aquarium::Aquarium(int width, int height, std::shared_ptr<AquariumSpriteManager>
 
 void Aquarium::addCreature(std::shared_ptr<Creature> creature) {
     creature->setBounds(m_width - 20, m_height - 20);
+    creature->keepInsideFish(8.0f);
     m_creatures.push_back(creature);
 }
 
@@ -172,6 +292,46 @@ void Aquarium::addAquariumLevel(std::shared_ptr<AquariumLevel> level){
 void Aquarium::update() {
     for (auto& creature : m_creatures) {
         creature->move();
+    }
+    auto circleCollisionFish = [](std::shared_ptr<Creature> a, std::shared_ptr<Creature> b){
+    if (!a || !b){
+        return;
+    }
+    float dx = b->getX() - a->getX();
+    float dy = b->getY() - a->getY();
+
+    float sumOfRadius = a->getCollisionRadius() + b->getCollisionRadius();
+
+    float actualDistance = dx*dx + dy*dy;
+
+    float rXr = sumOfRadius * sumOfRadius;
+    
+
+    if(actualDistance >= rXr){
+        return;
+    }
+
+    if (actualDistance == 0.0f){
+        const float pushBack = sumOfRadius * 0.5f;
+        a->moveLittle(-pushBack,0.0f);
+        b->moveLittle(pushBack,0.0f);
+        return;
+    }
+
+    float trueDistance = sqrt(actualDistance);
+    float actualCollision = (sumOfRadius - trueDistance) * 0.5f;
+    float nx = dx/trueDistance;
+    float ny = dy/trueDistance;
+    
+
+    a->moveLittle(-nx * actualCollision, -ny * actualCollision);
+    b->moveLittle(nx * actualCollision, ny * actualCollision);
+};
+    const size_t n = m_creatures.size();
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = i + 1; j < n; ++j) {
+            circleCollisionFish(m_creatures[i], m_creatures[j]);
+        }
     }
     this->Repopulate();
 }
@@ -218,6 +378,15 @@ void Aquarium::SpawnCreature(AquariumCreatureType type) {
             break;
         case AquariumCreatureType::BiggerFish:
             this->addCreature(std::make_shared<BiggerFish>(x, y, speed, this->m_sprite_manager->GetSprite(AquariumCreatureType::BiggerFish)));
+            break;
+        case AquariumCreatureType::FastFish:
+            this->addCreature(std::make_shared<FastFish>(x, y, speed, this->m_sprite_manager->GetSprite(AquariumCreatureType::FastFish)));
+            break;
+        case AquariumCreatureType::SchoolFish:
+            this->addCreature(std::make_shared<SchoolFish>(x, y, speed, this->m_sprite_manager->GetSprite(AquariumCreatureType::SchoolFish)));
+            break;
+        case AquariumCreatureType::PowerUp:
+            this->addCreature(std::make_shared<PowerUp>(x,y,this->m_sprite_manager->GetSprite(AquariumCreatureType::PowerUp)));
             break;
         default:
             ofLogError() << "Unknown creature type to spawn!";
@@ -273,6 +442,22 @@ std::shared_ptr<GameEvent> DetectAquariumCollisions(std::shared_ptr<Aquarium> aq
 };
 
 //  Imlementation of the AquariumScene
+void AquariumGameScene::playBackgroundMusic(const std::string &path, bool loop, float volume){
+    if(m_musicPlaying)return; 
+
+    m_bgMusic.setLoop(loop);
+    m_bgMusic.setMultiPlay(false);
+    m_bgMusic.setVolume(volume);
+    m_bgMusic.play();
+    m_musicPlaying = true;
+    m_musicVolume = volume;
+}
+void AquariumGameScene::stopBackgroundMusic(){
+    if(!m_musicPlaying) return;
+
+    m_bgMusic.stop();
+    m_musicPlaying = false;
+}
 
 void AquariumGameScene::Update(){
     std::shared_ptr<GameEvent> event;
@@ -284,7 +469,16 @@ void AquariumGameScene::Update(){
         if (event != nullptr && event->isCollisionEvent()) {
             ofLogVerbose() << "Collision detected between player and NPC!" << std::endl;
             if(event->creatureB != nullptr){
-                event->print();
+                
+                if(std::dynamic_pointer_cast<PowerUp>(event->creatureB)){
+                    ofLogNotice()<< "power up Collected!"<<std::endl;
+                    this->m_player->changeSpeed(this->m_player->getSpeed()+2);
+                    this->m_aquarium->removeCreature(event->creatureB);
+                    this->m_player->increasePower(1);
+                    int newLives= std::min(this->m_player->getLives()+1, 5);
+                    this->m_player->setLives(newLives);
+                    return;
+                }event->print();
                 if(this->m_player->getPower() < event->creatureB->getValue()){
                     ofLogNotice() << "Player is too weak to eat the creature!" << std::endl;
                     this->m_player->loseLife(3*60); // 3 frames debounce, 3 seconds at 60fps
@@ -309,7 +503,17 @@ void AquariumGameScene::Update(){
                 ofLogError() << "Error: creatureB is null in collision event." << std::endl;
             }
         }
-        this->m_aquarium->update();
+         this->m_aquarium->update();
+
+        int score = this->m_player->getScore();
+        int prevGroup = this->m_lastPowerupScore /10;
+        int currentGroup = score /10;
+        if(score!= 0 && currentGroup > prevGroup){
+            ofLogNotice()<< "Power up Spawned!";
+            this->m_aquarium->SpawnCreature(AquariumCreatureType::PowerUp);
+            this->m_lastPowerupScore = score;
+
+        }
     }
 
 }
@@ -394,6 +598,34 @@ std::vector<AquariumCreatureType> Level_1::Repopulate() {
 }
 
 std::vector<AquariumCreatureType> Level_2::Repopulate() {
+    std::vector<AquariumCreatureType> toRepopulate;
+    for(std::shared_ptr<AquariumLevelPopulationNode> node : this->m_levelPopulation){
+        int delta = node->population - node->currentPopulation;
+        if(delta >0){
+            for(int i=0; i<delta; i++){
+                toRepopulate.push_back(node->creatureType);
+            }
+            node->currentPopulation += delta;
+        }
+    }
+    return toRepopulate;
+}
+
+std::vector<AquariumCreatureType> Level_3::Repopulate() {
+    std::vector<AquariumCreatureType> toRepopulate;
+    for(std::shared_ptr<AquariumLevelPopulationNode> node : this->m_levelPopulation){
+        int delta = node->population - node->currentPopulation;
+        if(delta >0){
+            for(int i=0; i<delta; i++){
+                toRepopulate.push_back(node->creatureType);
+            }
+            node->currentPopulation += delta;
+        }
+    }
+    return toRepopulate;
+}
+
+std::vector<AquariumCreatureType> Level_4::Repopulate() {
     std::vector<AquariumCreatureType> toRepopulate;
     for(std::shared_ptr<AquariumLevelPopulationNode> node : this->m_levelPopulation){
         int delta = node->population - node->currentPopulation;
