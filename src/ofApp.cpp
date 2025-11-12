@@ -1,5 +1,6 @@
 #include "ofApp.h"
 
+
 //--------------------------------------------------------------
 void ofApp::setup(){
 
@@ -7,6 +8,10 @@ void ofApp::setup(){
     ofSetBackgroundColor(ofColor::blue);
     backgroundImage.load("background.png");
     backgroundImage.resize(ofGetWindowWidth(), ofGetWindowHeight());
+    backgroundMusic.load("background.mp3"); // file in bin/data/
+    backgroundMusic.setLoop(true);
+    backgroundMusic.setVolume(0.6f); // 0.0 - 1.0
+    backgroundMusic.play();
 
 
     std::shared_ptr<Aquarium> myAquarium;
@@ -35,7 +40,10 @@ void ofApp::setup(){
     myAquarium->addAquariumLevel(std::make_shared<Level_0>(0, 10));
     myAquarium->addAquariumLevel(std::make_shared<Level_1>(1, 15));
     myAquarium->addAquariumLevel(std::make_shared<Level_2>(2, 20));
+    myAquarium->addAquariumLevel(std::make_shared<Level_3>(3, 25));
+    myAquarium->addAquariumLevel(std::make_shared<Level_4>(4, 30));
     myAquarium->Repopulate(); // initial population
+    ofLogNotice() << myAquarium->getCreatureCount();
 
     // now that we are mostly set, lets pass the player and the aquarium downstream
     gameManager->AddScene(std::make_shared<AquariumGameScene>(
@@ -53,12 +61,15 @@ void ofApp::setup(){
         std::make_shared<GameSprite>("game-over.png", ofGetWindowWidth(), ofGetWindowHeight())
     ));
 
-    ofSetLogLevel(OF_LOG_NOTICE); // Set default log level
+    ofSetLogLevel(OF_LOG_VERBOSE); // Set default log level
 }
 
 //--------------------------------------------------------------
 void ofApp::update(){
     
+    ofSoundUpdate(); // Update sound system each frame
+
+
     if(gameManager->GetActiveSceneName() == GameSceneKindToString(GameSceneKind::GAME_OVER)){
         return; // Stop updating if game is over or exiting
     }
@@ -86,6 +97,8 @@ void ofApp::draw(){
 
 //--------------------------------------------------------------
 void ofApp::exit(){
+    backgroundMusic.stop();
+    backgroundMusic.unload();
     
 }
 
